@@ -39,17 +39,32 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Circle()
-                    .fill(Color.green)
+                    .fill(settings.isConfigured ? Color.green : Color.orange)
                     .frame(width: 8, height: 8)
 
-                Text("Ready")
+                Text(settings.isConfigured ? "Ready" : "No API Key")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
 
-            Text("Select text and press hotkey")
-                .font(.caption2)
-                .foregroundColor(.secondary)
+            // Show current provider and model
+            HStack(spacing: 6) {
+                Image(systemName: settings.selectedProvider.icon)
+                    .font(.system(size: 10))
+                    .foregroundColor(settings.selectedProvider.color)
+                
+                Text(settings.selectedProvider.displayName)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                
+                Text("•")
+                    .font(.caption2)
+                    .foregroundColor(.secondary.opacity(0.5))
+                
+                Text(settings.selectedModel.displayName)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
         }
     }
 

@@ -13,7 +13,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private var settingsWindow: NSWindow?
 
     private let textService = TextSelectionService()
-    private let aiService   = AnthropicService()
     private let settings    = AppSettings.shared
 
     // MARK: - Lifecycle
@@ -181,8 +180,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
                                prompt: String?) async throws {
         let text = try await textService.copySelectedText(from: sourceApp)
         guard !text.isEmpty else { throw TypeRewriteError.noTextSelected }
+        
         let systemPrompt = prompt ?? settings.systemPrompt
-        let corrected = try await aiService.correctText(text, systemPrompt: systemPrompt)
+        let service = settings.getService()
+        let corrected = try await service.rewrite(text, model: settings.selectedModel, systemPrompt: systemPrompt)
+        
         try await textService.pasteText(corrected)
     }
 
@@ -192,7 +194,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         popover?.performClose(nil)
         if settingsWindow == nil {
             settingsWindow = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 450, height: 340),
+                contentRect: NSRect(x: 0, y: 0, width: 480, height: 420),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false

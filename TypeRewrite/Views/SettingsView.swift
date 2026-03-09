@@ -14,7 +14,7 @@ struct SettingsView: View {
                     Label("AI", systemImage: "cpu.fill")
                 }
         }
-        .frame(width: 450, height: 340)
+        .frame(width: 480, height: 420)
     }
 }
 
@@ -124,10 +124,32 @@ struct AISettingsTab: View {
 
     var body: some View {
         Form {
+            // Provider Selection
             Section {
                 HStack {
-                    SettingsIcon(icon: "key.fill", color: .purple)
-                    Text("API Key")
+                    SettingsIcon(icon: settings.selectedProvider.icon, color: settings.selectedProvider.color)
+                    Picker("Provider", selection: $settings.selectedProvider) {
+                        ForEach(AIProvider.allCases) { provider in
+                            HStack {
+                                Image(systemName: provider.icon)
+                                Text(provider.displayName)
+                            }
+                            .tag(provider)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
+                .onChange(of: settings.selectedProvider) { _, _ in
+                    // Update local API key text when provider changes
+                    apiKeyText = settings.currentAPIKey
+                }
+            }
+            
+            // API Key
+            Section {
+                HStack {
+                    SettingsIcon(icon: "key.fill", color: settings.selectedProvider.color)
+                    Text("\(settings.selectedProvider.displayName) API Key")
                     Spacer()
                     Group {
                         if showingAPIKey {
@@ -137,11 +159,12 @@ struct AISettingsTab: View {
                         }
                     }
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 200)
+                    .frame(width: 180)
                 }
 
                 HStack {
-                    Link("Get API Key →", destination: URL(string: "https://console.anthropic.com/settings/keys")!)
+                    Link("Get API Key →", destination: settings.selectedProvider.apiKeyURL)
+                        .font(.system(size: 12))
                     Spacer()
                     Button {
                         showingAPIKey.toggle()
@@ -151,28 +174,41 @@ struct AISettingsTab: View {
                     .buttonStyle(.borderless)
 
                     Button(apiKeySaved ? "Saved!" : "Save") {
-                        settings.apiKey = apiKeyText
+                        saveCurrentAPIKey()
                         apiKeySaved = true
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                             apiKeySaved = false
                         }
                     }
-                    .disabled(apiKeyText == settings.apiKey)
+                    .disabled(apiKeyText == settings.currentAPIKey)
                 }
             }
 
+            // Model Selection
             Section {
                 HStack {
-                    SettingsIcon(icon: "cpu.fill", color: .blue)
+                    SettingsIcon(icon: settings.selectedModel.icon, color: settings.selectedModel.color)
                     Picker("Model", selection: $settings.selectedModel) {
-                        ForEach(ClaudeModel.allCases) { model in
-                            Text(model.displayName).tag(model)
+                        ForEach(settings.selectedProvider.models) { model in
+                            VStack(alignment: .leading) {
+                                Text(model.displayName)
+                            }
+                            .tag(model)
                         }
                     }
                     .pickerStyle(.menu)
                 }
+                
+                // Model description
+                HStack {
+                    Spacer()
+                    Text(settings.selectedModel.description)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
             }
 
+            // System Prompt
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -202,7 +238,18 @@ struct AISettingsTab: View {
         }
         .formStyle(.grouped)
         .onAppear {
-            apiKeyText = settings.apiKey
+            apiKeyText = settings.currentAPIKey
+        }
+    }
+    
+    private func saveCurrentAPIKey() {
+        switch settings.selectedProvider {
+        case .anthropic:
+            settings.anthropicAPIKey = apiKeyText
+        case .openai:
+            settings.openaiAPIKey = apiKeyText
+        case .minimax:
+            settings.minimaxAPIKey = apiKeyText
         }
     }
 }

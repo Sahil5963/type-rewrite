@@ -10,55 +10,17 @@ extension KeyboardShortcuts.Name {
     static let triggerTypeRewrite = Self("triggerTypeRewrite", default: .init(.j, modifiers: [.command, .shift]))
 }
 
-// MARK: - Claude Models
-
-enum ClaudeModel: String, CaseIterable, Identifiable {
-    case haiku = "claude-haiku-4-5"
-    case sonnet = "claude-sonnet-4-6"
-    case opus = "claude-opus-4-6"
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .haiku: return "Haiku 4.5"
-        case .sonnet: return "Sonnet 4.6"
-        case .opus: return "Opus 4.6"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .haiku: return "Fastest, best for quick fixes"
-        case .sonnet: return "Balanced speed and quality"
-        case .opus: return "Most intelligent, complex tasks"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .opus: return "brain.head.profile"
-        case .sonnet: return "bolt.fill"
-        case .haiku: return "hare.fill"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .opus: return .purple
-        case .sonnet: return .blue
-        case .haiku: return .green
-        }
-    }
-}
-
 // MARK: - App Settings
 
 class AppSettings: ObservableObject {
     static let shared = AppSettings()
 
-    private let apiKeyKey = "anthropic_api_key"
+    // Keys
+    private let anthropicAPIKeyKey = "anthropic_api_key"
+    private let openaiAPIKeyKey = "openai_api_key"
+    private let minimaxAPIKeyKey = "minimax_api_key"
     private let systemPromptKey = "system_prompt"
+    private let providerKey = "selected_provider"
     private let modelKey = "selected_model"
     private let launchAtLoginKey = "launch_at_login"
     private let showMenuBarIconKey = "show_menu_bar_icon"
@@ -68,24 +30,46 @@ class AppSettings: ObservableObject {
     Fix English spelling and grammar in this message. Return ONLY the corrected text. No explanations, no alternatives, no extra text. Just the fixed message.
     """
 
-    @Published var apiKey: String {
-        didSet {
-            UserDefaults.standard.set(apiKey, forKey: apiKeyKey)
-        }
+    // MARK: - API Keys (per provider)
+    
+    @Published var anthropicAPIKey: String {
+        didSet { UserDefaults.standard.set(anthropicAPIKey, forKey: anthropicAPIKeyKey) }
+    }
+    
+    @Published var openaiAPIKey: String {
+        didSet { UserDefaults.standard.set(openaiAPIKey, forKey: openaiAPIKeyKey) }
+    }
+    
+    @Published var minimaxAPIKey: String {
+        didSet { UserDefaults.standard.set(minimaxAPIKey, forKey: minimaxAPIKeyKey) }
     }
 
-    @Published var systemPrompt: String {
+    // MARK: - Provider & Model Selection
+    
+    @Published var selectedProvider: AIProvider {
         didSet {
-            UserDefaults.standard.set(systemPrompt, forKey: systemPromptKey)
+            UserDefaults.standard.set(selectedProvider.rawValue, forKey: providerKey)
+            // Reset to default model for this provider if current model doesn't belong
+            if selectedModel.provider != selectedProvider {
+                selectedModel = selectedProvider.defaultModel
+            }
         }
     }
-
-    @Published var selectedModel: ClaudeModel {
+    
+    @Published var selectedModel: AIModel {
         didSet {
             UserDefaults.standard.set(selectedModel.rawValue, forKey: modelKey)
         }
     }
 
+    // MARK: - System Prompt
+    
+    @Published var systemPrompt: String {
+        didSet { UserDefaults.standard.set(systemPrompt, forKey: systemPromptKey) }
+    }
+
+    // MARK: - General Settings
+    
     @Published var launchAtLogin: Bool {
         didSet {
             UserDefaults.standard.set(launchAtLogin, forKey: launchAtLoginKey)
@@ -101,30 +85,64 @@ class AppSettings: ObservableObject {
     }
 
     @Published var autoFixOnTrigger: Bool {
-        didSet {
-            UserDefaults.standard.set(autoFixOnTrigger, forKey: autoFixOnTriggerKey)
+        didSet { UserDefaults.standard.set(autoFixOnTrigger, forKey: autoFixOnTriggerKey) }
+    }
+
+    // MARK: - Computed Properties
+    
+    var isConfigured: Bool {
+        !currentAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    
+    var currentAPIKey: String {
+        switch selectedProvider {
+        case .anthropic: return anthropicAPIKey
+        case .openai: return openaiAPIKey
+        case .minimax: return minimaxAPIKey
         }
     }
-
-    var isConfigured: Bool {
-        !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    
+    // Legacy compatibility
+    var apiKey: String {
+        get { anthropicAPIKey }
+        set { anthropicAPIKey = newValue }
     }
 
+    // MARK: - Initialization
+    
     private init() {
-        self.apiKey = UserDefaults.standard.string(forKey: apiKeyKey) ?? ""
+        // Load API keys
+        self.anthropicAPIKey = UserDefaults.standard.string(forKey: anthropicAPIKeyKey) ?? ""
+        self.openaiAPIKey = UserDefaults.standard.string(forKey: openaiAPIKeyKey) ?? ""
+        self.minimaxAPIKey = UserDefaults.standard.string(forKey: minimaxAPIKeyKey) ?? ""
+        
+        // Load system prompt
         self.systemPrompt = UserDefaults.standard.string(forKey: systemPromptKey) ?? defaultSystemPrompt
+        
+        // Load general settings
         self.launchAtLogin = UserDefaults.standard.bool(forKey: launchAtLoginKey)
         self.showMenuBarIcon = UserDefaults.standard.object(forKey: showMenuBarIconKey) as? Bool ?? true
         self.autoFixOnTrigger = UserDefaults.standard.bool(forKey: autoFixOnTriggerKey)
 
+        // Load provider
+        if let savedProvider = UserDefaults.standard.string(forKey: providerKey),
+           let provider = AIProvider(rawValue: savedProvider) {
+            self.selectedProvider = provider
+        } else {
+            self.selectedProvider = .anthropic
+        }
+        
+        // Load model
         if let savedModel = UserDefaults.standard.string(forKey: modelKey),
-           let model = ClaudeModel(rawValue: savedModel) {
+           let model = AIModel(rawValue: savedModel) {
             self.selectedModel = model
         } else {
-            self.selectedModel = .haiku
+            self.selectedModel = selectedProvider.defaultModel
         }
     }
 
+    // MARK: - Methods
+    
     func resetSystemPrompt() {
         systemPrompt = defaultSystemPrompt
     }
@@ -142,6 +160,16 @@ class AppSettings: ObservableObject {
             }
         } catch {
             print("Failed to update login item: \(error)")
+        }
+    }
+    
+    // MARK: - Service Factory
+    
+    func getService() -> AIProviderService {
+        switch selectedProvider {
+        case .anthropic: return AnthropicService()
+        case .openai: return OpenAIService()
+        case .minimax: return MinimaxService()
         }
     }
 }

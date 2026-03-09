@@ -181,7 +181,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         let text = try await textService.copySelectedText(from: sourceApp)
         guard !text.isEmpty else { throw TypeRewriteError.noTextSelected }
         
-        let systemPrompt = prompt ?? settings.systemPrompt
+        // Build full prompt: either fix typos or custom instruction, both include base prompt
+        let systemPrompt: String
+        if let customPrompt = prompt {
+            // Custom rewrite: user instruction + base prompt
+            systemPrompt = settings.fullCustomPrompt(customPrompt)
+        } else {
+            // Fix typos: fix instruction + base prompt
+            systemPrompt = settings.fullFixTyposPrompt
+        }
+        
         let service = settings.getService()
         let corrected = try await service.rewrite(text, model: settings.selectedModel, systemPrompt: systemPrompt)
         
@@ -194,7 +203,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         popover?.performClose(nil)
         if settingsWindow == nil {
             settingsWindow = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 480, height: 420),
+                contentRect: NSRect(x: 0, y: 0, width: 500, height: 480),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false

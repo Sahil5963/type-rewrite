@@ -13,8 +13,13 @@ struct SettingsView: View {
                 .tabItem {
                     Label("AI", systemImage: "cpu.fill")
                 }
+            
+            PromptsSettingsTab()
+                .tabItem {
+                    Label("Prompts", systemImage: "text.bubble.fill")
+                }
         }
-        .frame(width: 480, height: 420)
+        .frame(width: 500, height: 480)
     }
 }
 
@@ -207,34 +212,6 @@ struct AISettingsTab: View {
                         .foregroundStyle(.secondary)
                 }
             }
-
-            // System Prompt
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        SettingsIcon(icon: "text.bubble.fill", color: .indigo)
-                        Text("System Prompt")
-                        Spacer()
-                        Button("Reset") {
-                            settings.resetSystemPrompt()
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.blue)
-                    }
-
-                    TextEditor(text: $settings.systemPrompt)
-                        .font(.system(size: 12))
-                        .frame(height: 70)
-                        .scrollContentBackground(.hidden)
-                        .padding(6)
-                        .background(Color(NSColor.textBackgroundColor))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .stroke(Color.primary.opacity(0.15), lineWidth: 1)
-                        )
-                }
-            }
         }
         .formStyle(.grouped)
         .onAppear {
@@ -251,6 +228,115 @@ struct AISettingsTab: View {
         case .minimax:
             settings.minimaxAPIKey = apiKeyText
         }
+    }
+}
+
+// MARK: - Prompts Settings Tab
+
+struct PromptsSettingsTab: View {
+    @ObservedObject private var settings = AppSettings.shared
+    
+    var body: some View {
+        Form {
+            // Base Prompt (always applied)
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        SettingsIcon(icon: "doc.text.fill", color: .indigo)
+                        Text("Base Prompt")
+                        Spacer()
+                        Button("Reset") {
+                            settings.resetBasePrompt()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.blue)
+                        .font(.system(size: 12))
+                    }
+                    
+                    Text("Applied to ALL rewrites (output format rules)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+
+                    TextEditor(text: $settings.basePrompt)
+                        .font(.system(size: 12, design: .monospaced))
+                        .frame(height: 60)
+                        .scrollContentBackground(.hidden)
+                        .padding(6)
+                        .background(Color(NSColor.textBackgroundColor))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(Color.primary.opacity(0.15), lineWidth: 1)
+                        )
+                }
+            }
+            
+            // Fix Typos Prompt
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        SettingsIcon(icon: "textformat.abc.dottedunderline", color: .purple)
+                        Text("Fix Typos Instruction")
+                        Spacer()
+                        Button("Reset") {
+                            settings.resetFixTyposPrompt()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.blue)
+                        .font(.system(size: 12))
+                    }
+                    
+                    Text("Used when you press the fix typos button")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+
+                    TextEditor(text: $settings.fixTyposPrompt)
+                        .font(.system(size: 12, design: .monospaced))
+                        .frame(height: 50)
+                        .scrollContentBackground(.hidden)
+                        .padding(6)
+                        .background(Color(NSColor.textBackgroundColor))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(Color.primary.opacity(0.15), lineWidth: 1)
+                        )
+                }
+            }
+            
+            // Preview
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        SettingsIcon(icon: "eye.fill", color: .gray)
+                        Text("Preview: Full Fix Typos Prompt")
+                    }
+                    
+                    Text(settings.fullFixTyposPrompt)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(NSColor.controlBackgroundColor))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+            }
+            
+            // Custom Rewrite Info
+            Section {
+                HStack {
+                    SettingsIcon(icon: "pencil", color: .orange)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Custom Rewrite")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("Your instruction + Base Prompt")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

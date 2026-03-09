@@ -19,15 +19,21 @@ class AppSettings: ObservableObject {
     private let anthropicAPIKeyKey = "anthropic_api_key"
     private let openaiAPIKeyKey = "openai_api_key"
     private let minimaxAPIKeyKey = "minimax_api_key"
-    private let systemPromptKey = "system_prompt"
+    private let basePromptKey = "base_prompt"
+    private let fixTyposPromptKey = "fix_typos_prompt"
     private let providerKey = "selected_provider"
     private let modelKey = "selected_model"
     private let launchAtLoginKey = "launch_at_login"
     private let showMenuBarIconKey = "show_menu_bar_icon"
     private let autoFixOnTriggerKey = "auto_fix_on_trigger"
 
-    private let defaultSystemPrompt = """
-    Fix English spelling and grammar in this message. Return ONLY the corrected text. No explanations, no alternatives, no extra text. Just the fixed message.
+    // Default prompts
+    private let defaultBasePrompt = """
+    Return ONLY the rewritten text. No explanations, no alternatives, no extra commentary. Just the result.
+    """
+    
+    private let defaultFixTyposPrompt = """
+    Fix English spelling and grammar in this message.
     """
 
     // MARK: - API Keys (per provider)
@@ -42,6 +48,18 @@ class AppSettings: ObservableObject {
     
     @Published var minimaxAPIKey: String {
         didSet { UserDefaults.standard.set(minimaxAPIKey, forKey: minimaxAPIKeyKey) }
+    }
+
+    // MARK: - Prompts
+    
+    /// Base prompt applied to ALL rewrites (output format rules)
+    @Published var basePrompt: String {
+        didSet { UserDefaults.standard.set(basePrompt, forKey: basePromptKey) }
+    }
+    
+    /// Instruction for "Fix Typos" action
+    @Published var fixTyposPrompt: String {
+        didSet { UserDefaults.standard.set(fixTyposPrompt, forKey: fixTyposPromptKey) }
     }
 
     // MARK: - Provider & Model Selection
@@ -60,12 +78,6 @@ class AppSettings: ObservableObject {
         didSet {
             UserDefaults.standard.set(selectedModel.rawValue, forKey: modelKey)
         }
-    }
-
-    // MARK: - System Prompt
-    
-    @Published var systemPrompt: String {
-        didSet { UserDefaults.standard.set(systemPrompt, forKey: systemPromptKey) }
     }
 
     // MARK: - General Settings
@@ -102,10 +114,25 @@ class AppSettings: ObservableObject {
         }
     }
     
+    /// Build the full system prompt for "Fix Typos" action
+    var fullFixTyposPrompt: String {
+        "\(fixTyposPrompt)\n\n\(basePrompt)"
+    }
+    
+    /// Build the full system prompt for custom rewrite
+    func fullCustomPrompt(_ userInstruction: String) -> String {
+        "\(userInstruction)\n\n\(basePrompt)"
+    }
+    
     // Legacy compatibility
     var apiKey: String {
         get { anthropicAPIKey }
         set { anthropicAPIKey = newValue }
+    }
+    
+    var systemPrompt: String {
+        get { fullFixTyposPrompt }
+        set { fixTyposPrompt = newValue }
     }
 
     // MARK: - Initialization
@@ -116,8 +143,9 @@ class AppSettings: ObservableObject {
         self.openaiAPIKey = UserDefaults.standard.string(forKey: openaiAPIKeyKey) ?? ""
         self.minimaxAPIKey = UserDefaults.standard.string(forKey: minimaxAPIKeyKey) ?? ""
         
-        // Load system prompt
-        self.systemPrompt = UserDefaults.standard.string(forKey: systemPromptKey) ?? defaultSystemPrompt
+        // Load prompts
+        self.basePrompt = UserDefaults.standard.string(forKey: basePromptKey) ?? defaultBasePrompt
+        self.fixTyposPrompt = UserDefaults.standard.string(forKey: fixTyposPromptKey) ?? defaultFixTyposPrompt
         
         // Load general settings
         self.launchAtLogin = UserDefaults.standard.bool(forKey: launchAtLoginKey)
@@ -143,8 +171,12 @@ class AppSettings: ObservableObject {
 
     // MARK: - Methods
     
-    func resetSystemPrompt() {
-        systemPrompt = defaultSystemPrompt
+    func resetBasePrompt() {
+        basePrompt = defaultBasePrompt
+    }
+    
+    func resetFixTyposPrompt() {
+        fixTyposPrompt = defaultFixTyposPrompt
     }
 
     func resetShortcut() {
